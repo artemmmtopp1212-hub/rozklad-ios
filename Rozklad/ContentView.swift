@@ -42,19 +42,6 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .sakura: return Color(hex: "25101D")
         }
     }
-
-    var accent: Color {
-        switch self {
-        case .black: return .white
-        case .graphite: return Color(hex: "D1D5DB")
-        case .ice: return Color(hex: "64D2FF")
-        case .emerald: return Color(hex: "30D158")
-        case .violet: return Color(hex: "BF5AF2")
-        case .ruby: return Color(hex: "FF453A")
-        case .amber: return Color(hex: "FFD60A")
-        case .sakura: return Color(hex: "FF6482")
-        }
-    }
 }
 
 extension Color {
@@ -70,12 +57,19 @@ extension Color {
 
 struct ContentView: View {
     @StateObject private var dtek = DtekViewModel()
+    @StateObject private var hw = HomeworkViewModel()
     @AppStorage("theme_id") private var themeId: String = "black"
     @AppStorage("snow_on") private var snowOn: Bool = true
+
     @State private var currentTab: Int = 0
     @State private var selectedDay: Int = ScheduleData.defaultTodayIndex()
     @State private var showAllDays: Bool = false
+    @State private var dtekTomorrow: Bool = false
+    @State private var hwFilter: String = "Всі"
+
     @State private var showQueueSheet: Bool = false
+    @State private var showCourseSheet: Bool = false
+    @State private var selectedHw: HomeworkItem? = nil
 
     private var theme: AppTheme { AppTheme(rawValue: themeId) ?? .black }
 
@@ -88,17 +82,21 @@ struct ContentView: View {
                 TabView(selection: $currentTab) {
                     scheduleTab.tag(0)
                     dtekTab.tag(1)
-                    settingsTab.tag(2)
+                    homeworkTab.tag(2)
+                    settingsTab.tag(3)
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
 
                 bottomBar
             }
         }
-        .task { await dtek.refresh() }
-        .sheet(isPresented: $showQueueSheet) {
-            queuePickerSheet
+        .task {
+            await dtek.refresh()
+            await hw.refresh()
         }
+        .sheet(isPresented: $showQueueSheet) { queuePickerSheet }
+        .sheet(isPresented: $showCourseSheet) { courseFilterSheet }
+        .sheet(item: $selectedHw) { item in homeworkDetailSheet(item) }
     }
 
     private var scheduleTab: some View {
@@ -168,6 +166,16 @@ struct ContentView: View {
                         lessonRow(idx: idx, title: item.resolve(isEvenDay: isEven))
                     }
                 }
+
+                ShareLink(item: shareScheduleText()) {
+                    Text("↗ Поділитися розкладом")
+                        .font(.custom("Inter", size: 14).weight(.bold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 13)
+                        .background(theme.card)
+                        .cornerRadius(16)
+                }
             }
             .padding(20)
         }
@@ -196,7 +204,7 @@ struct ContentView: View {
 
     private var dtekTab: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text("◆")
                         .font(.system(size: 18, weight: .bold))
@@ -219,7 +227,7 @@ struct ContentView: View {
                     }
                 }
 
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 14) {
                         Text("◈")
                             .font(.system(size: 20, weight: .bold))
@@ -240,36 +248,73 @@ struct ContentView: View {
                         .font(.custom("Inter", size: 14).weight(.medium))
                         .foregroundColor(Color(hex: "8E8E93"))
                     Text("◆ \(dtek.countdownValue)")
-                        .font(.custom("Inter", size: 24).weight(.bold))
+                        .font(.custom("Inter", size: 22).weight(.bold))
                         .foregroundColor(.white)
+
+                    ProgressView(value: dtek.currentProgress)
+                        .tint(Color(hex: "FF9500"))
                 }
                 .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(theme.card)
                 .cornerRadius(20)
 
+                HStack(spacing: 4) {
+                    Button {
+                        withAnimation { dtekTomorrow = false }
+                    } label: {
+                        Text("Сьогодні")
+                            .font(.custom("Inter", size: 13).weight(.bold))
+                            .foregroundColor(!dtekTomorrow ? .white : Color(hex: "8E8E93"))
+                            .frame(maxWidth: .infinity).padding(.vertical, 8)
+                            .background(!dtekTomorrow ? Color.white.opacity(0.16) : Color.clear)
+                            .clipShape(Capsule())
+                    }
+                    Button {
+                        withAnimation { dtekTomorrow = true }
+                    } label: {
+                        Text("Завтра")
+                            .font(.custom("Inter", size: 13).weight(.bold))
+                            .foregroundColor(dtekTomorrow ? .white : Color(hex: "8E8E93"))
+                            .frame(maxWidth: .infinity).padding(.vertical, 8)
+                            .background(dtekTomorrow ? Color.white.opacity(0.16) : Color.clear)
+                            .clipShape(Capsule())
+                    }
+                }
+                .padding(4)
+                .background(Color.white.opacity(0.06))
+                .clipShape(Capsule())
+
+                let activeTl = dtekTomorrow ? dtek.tomorrowTimeline : dtek.timeline
                 VStack(alignment: .leading, spacing: 0) {
                     let cal = Calendar.current
                     let nowMin = cal.component(.hour, from: Date()) * 60 + cal.component(.minute, from: Date())
-                    ForEach(dtek.timeline) { seg in
-                        let isCurrent = nowMin >= seg.startMin && nowMin < seg.endMin
-                        HStack {
-                            Text(seg.isOn ? "" : "✕")
-                                .frame(width: 24, alignment: .leading)
-                                .foregroundColor(Color(hex: "8E8E93"))
-                            Spacer()
-                            Text("\(seg.startText) - \(seg.endText)")
-                                .font(.custom("Inter", size: 15).weight(.semibold))
-                                .foregroundColor(seg.isOn ? Color(hex: "FF9500") : Color(hex: "8E8E93"))
-                            Spacer()
-                            Text(seg.durationText)
-                                .font(.custom("Inter", size: 14).weight(.semibold))
-                                .foregroundColor(Color(hex: "8E8E93"))
-                                .frame(width: 68, alignment: .trailing)
+                    if activeTl.isEmpty {
+                        Text("Графік на завтра ще не опублікований")
+                            .font(.custom("Inter", size: 14).weight(.medium))
+                            .foregroundColor(Color(hex: "8E8E93"))
+                            .padding(18)
+                    } else {
+                        ForEach(activeTl) { seg in
+                            let isCurrent = !dtekTomorrow && nowMin >= seg.startMin && nowMin < seg.endMin
+                            HStack {
+                                Text(seg.isOn ? "" : "✕")
+                                    .frame(width: 24, alignment: .leading)
+                                    .foregroundColor(Color(hex: "8E8E93"))
+                                Spacer()
+                                Text("\(seg.startText) - \(seg.endText)")
+                                    .font(.custom("Inter", size: 15).weight(.semibold))
+                                    .foregroundColor(seg.isOn ? Color(hex: "FF9500") : Color(hex: "8E8E93"))
+                                Spacer()
+                                Text(seg.durationText)
+                                    .font(.custom("Inter", size: 14).weight(.semibold))
+                                    .foregroundColor(Color(hex: "8E8E93"))
+                                    .frame(width: 68, alignment: .trailing)
+                            }
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 11)
+                            .background(isCurrent ? Color(hex: "262629") : Color.clear)
                         }
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 11)
-                        .background(isCurrent ? Color(hex: "262629") : Color.clear)
                     }
                     Divider().background(Color.white.opacity(0.12)).padding(.horizontal, 16).padding(.vertical, 8)
                     Text("◷  Графік оновлено о \(dtek.updatedAt.isEmpty ? "—" : dtek.updatedAt)")
@@ -281,16 +326,94 @@ struct ContentView: View {
                 .background(theme.card)
                 .cornerRadius(20)
 
-                Button {
-                    Task { await dtek.refresh() }
-                } label: {
-                    Text("↻ Оновити графік зараз")
+                ShareLink(item: shareDtekText()) {
+                    Text("↗ Поділитися графіком світла")
                         .font(.custom("Inter", size: 14).weight(.bold))
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(Color.white.opacity(0.14))
-                        .clipShape(Capsule())
+                        .padding(.vertical, 13)
+                        .background(theme.card)
+                        .cornerRadius(16)
+                }
+            }
+            .padding(20)
+        }
+    }
+
+    private var homeworkTab: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("◈ Домашка")
+                        .font(.custom("Inter", size: 26).weight(.bold))
+                        .foregroundColor(.white)
+                    Spacer()
+                    Button { showCourseSheet = true } label: {
+                        Text(hwFilter == "Всі" ? "Всі ▾" : "\(String(hwFilter.prefix(10))) ▾")
+                            .font(.custom("Inter", size: 12).weight(.bold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .background(Color.white.opacity(0.08))
+                            .clipShape(Capsule())
+                    }
+                    ShareLink(item: shareHwText()) {
+                        Text("↗")
+                            .font(.custom("Inter", size: 14).weight(.bold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .background(Color.white.opacity(0.08))
+                            .clipShape(Capsule())
+                    }
+                    Button { Task { await hw.refresh() } } label: {
+                        Text("↻")
+                            .font(.custom("Inter", size: 14).weight(.bold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .background(Color.white.opacity(0.08))
+                            .clipShape(Capsule())
+                    }
+                }
+
+                let filtered = hwFilter == "Всі" ? hw.items : hw.items.filter { $0.course == hwFilter }
+                if filtered.isEmpty {
+                    Text(hw.isLoading ? "Завантаження завдань..." : "Немає завдань")
+                        .font(.custom("Inter", size: 14).weight(.medium))
+                        .foregroundColor(Color(hex: "8E8E93"))
+                        .padding(.top, 16)
+                } else {
+                    ForEach(filtered.prefix(40)) { item in
+                        let done = hw.doneKeys.contains(item.uniqueKey)
+                        Button { selectedHw = item } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Text(done ? "✓  \(item.course)" : item.course)
+                                        .font(.custom("Inter", size: 12).weight(.bold))
+                                        .foregroundColor(done ? Color(hex: "30D158") : Color(hex: "FF9500"))
+                                    Spacer()
+                                    if !item.grade.isEmpty {
+                                        Text(item.maxPoints.isEmpty ? "★ \(item.grade)" : "★ \(item.grade)/\(item.maxPoints)")
+                                            .font(.custom("Inter", size: 11).weight(.bold))
+                                            .foregroundColor(Color(hex: "30D158"))
+                                    }
+                                    if !item.due.isEmpty {
+                                        Text("до \(item.due)")
+                                            .font(.custom("Inter", size: 11).weight(.bold))
+                                            .foregroundColor(Color(hex: "8E8E93"))
+                                    }
+                                }
+                                Text(item.title)
+                                    .font(.custom("Inter", size: 15).weight(.bold))
+                                    .foregroundColor(.white)
+                                    .multilineTextAlignment(.leading)
+                                    .lineLimit(2)
+                            }
+                            .padding(16)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(theme.card)
+                            .cornerRadius(18)
+                            .opacity(done ? 0.55 : 1.0)
+                        }
+                    }
                 }
             }
             .padding(20)
@@ -335,6 +458,16 @@ struct ContentView: View {
                 .padding(14)
                 .background(theme.card)
                 .cornerRadius(16)
+
+                ShareLink(item: shareTomorrowDigest()) {
+                    Text("↗ Поділитися всім на завтра")
+                        .font(.custom("Inter", size: 14).weight(.bold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(14)
+                        .background(theme.card)
+                        .cornerRadius(16)
+                }
             }
             .padding(20)
         }
@@ -344,12 +477,13 @@ struct ContentView: View {
         HStack(spacing: 4) {
             navBtn(0, "✦ Розклад")
             navBtn(1, "◆ Світло")
-            navBtn(2, "⚙ Меню")
+            navBtn(2, "◈ ДЗ")
+            navBtn(3, "⚙ Меню")
         }
-        .padding(6)
+        .padding(5)
         .background(theme.card)
         .clipShape(Capsule())
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 14)
         .padding(.bottom, 10)
     }
 
@@ -360,13 +494,92 @@ struct ContentView: View {
             }
         } label: {
             Text(title)
-                .font(.custom("Inter", size: 13).weight(.bold))
+                .font(.custom("Inter", size: 12).weight(.bold))
+                .lineLimit(1)
                 .foregroundColor(currentTab == idx ? .white : Color(hex: "8E8E93"))
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 11)
+                .padding(.vertical, 10)
                 .background(currentTab == idx ? Color.white.opacity(0.16) : Color.clear)
                 .clipShape(Capsule())
         }
+    }
+
+    private func homeworkDetailSheet(_ item: HomeworkItem) -> some View {
+        NavigationView {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack {
+                        Text(item.course)
+                            .font(.custom("Inter", size: 14).weight(.bold))
+                            .foregroundColor(Color(hex: "FF9500"))
+                        Spacer()
+                        if !item.grade.isEmpty || !item.maxPoints.isEmpty {
+                            Text(!item.grade.isEmpty ? "★ \(item.grade)/\(item.maxPoints)" : "Макс: \(item.maxPoints)")
+                                .font(.custom("Inter", size: 13).weight(.bold))
+                                .foregroundColor(Color(hex: "30D158"))
+                        }
+                    }
+                    Text(item.title)
+                        .font(.custom("Inter", size: 17).weight(.bold))
+                        .foregroundColor(.white)
+                    if !item.description.isEmpty {
+                        Text(item.description)
+                            .font(.custom("Inter", size: 14).weight(.regular))
+                            .foregroundColor(Color(hex: "D1D5DB"))
+                    }
+                    ForEach(item.attachments) { att in
+                        Link(destination: URL(string: att.url) ?? URL(string: "https://classroom.google.com")!) {
+                            VStack(alignment: .leading, spacing: 8) {
+                                if let tUrl = URL(string: att.thumbUrl), !att.thumbUrl.isEmpty {
+                                    AsyncImage(url: tUrl) { img in
+                                        img.resizable().scaledToFill()
+                                    } placeholder: {
+                                        Color.white.opacity(0.08)
+                                    }
+                                    .frame(height: 150)
+                                    .clipped()
+                                    .cornerRadius(12)
+                                }
+                                Text("▶ \(att.title)")
+                                    .font(.custom("Inter", size: 13).weight(.bold))
+                                    .foregroundColor(.white)
+                            }
+                            .padding(12)
+                            .background(Color.white.opacity(0.08))
+                            .cornerRadius(14)
+                        }
+                    }
+                    HStack {
+                        Button {
+                            hw.toggleDone(item.uniqueKey)
+                            selectedHw = nil
+                        } label: {
+                            Text(hw.doneKeys.contains(item.uniqueKey) ? "✕ Не зроблено" : "✓ Зроблено")
+                                .font(.custom("Inter", size: 13).weight(.bold))
+                                .padding(.horizontal, 14).padding(.vertical, 10)
+                                .background(Color.white.opacity(0.12))
+                                .clipShape(Capsule())
+                        }
+                        Spacer()
+                        Button {
+                            UIPasteboard.general.string = "\(item.title)\n\n\(item.description)"
+                            selectedHw = nil
+                        } label: {
+                            Text("⎘ Копіювати")
+                                .font(.custom("Inter", size: 13).weight(.bold))
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 16).padding(.vertical, 10)
+                                .background(Color(hex: "FF9500"))
+                                .clipShape(Capsule())
+                        }
+                    }
+                }
+                .padding(20)
+            }
+            .background(Color.black.ignoresSafeArea())
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .preferredColorScheme(.dark)
     }
 
     private var queuePickerSheet: some View {
@@ -388,10 +601,61 @@ struct ContentView: View {
         }
         .preferredColorScheme(.dark)
     }
+
+    private var courseFilterSheet: some View {
+        let courses = ["Всі"] + Array(Set(hw.items.map { $0.course }.filter { !$0.isEmpty })).sorted()
+        return NavigationView {
+            List(courses, id: \.self) { c in
+                Button {
+                    hwFilter = c
+                    showCourseSheet = false
+                } label: {
+                    HStack {
+                        Text(c).foregroundColor(.white)
+                        Spacer()
+                        if c == hwFilter { Text("✓").foregroundColor(.orange) }
+                    }
+                }
+            }
+            .navigationTitle("Предмет")
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func shareScheduleText() -> String {
+        let isEven = ScheduleData.isEvenDay()
+        let d = ScheduleData.days[selectedDay]
+        var s = "✦ Розклад · \(d.fullName)\n\n"
+        for (i, l) in d.lessons.enumerated() {
+            s += "\(i + 1). \(ScheduleData.bells[i].start) — \(l.resolve(isEvenDay: isEven))\n"
+        }
+        return s
+    }
+
+    private func shareDtekText() -> String {
+        let tl = dtekTomorrow ? dtek.tomorrowTimeline : dtek.timeline
+        var s = "◆ ДТЕК · Черга \(dtek.selectedQueue) (\(dtekTomorrow ? "Завтра" : "Сьогодні"))\n\n"
+        for seg in tl {
+            s += "\(seg.isOn ? "✦ Світло є" : "✕ Вимкнення"): \(seg.startText) - \(seg.endText) (\(seg.durationText))\n"
+        }
+        return s
+    }
+
+    private func shareHwText() -> String {
+        let filtered = hwFilter == "Всі" ? hw.items : hw.items.filter { $0.course == hwFilter }
+        var s = "◈ Домашні завдання\n\n"
+        for (i, item) in filtered.prefix(15).enumerated() {
+            s += "\(i + 1). [\(item.course)] \(item.title)\n"
+        }
+        return s
+    }
+
+    private func shareTomorrowDigest() -> String {
+        return shareScheduleText() + "\n" + shareDtekText()
+    }
 }
 
 struct SnowOverlay: View {
-    @State private var tick = 0.0
     var body: some View {
         TimelineView(.animation) { timeline in
             Canvas { ctx, size in
