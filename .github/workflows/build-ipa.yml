@@ -16,6 +16,11 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Resize AppIcon to 1024x1024 PNG
+        run: |
+          sips -s format png -z 1024 1024 Rozklad/Assets.xcassets/AppIcon.appiconset/icon.jpg --out Rozklad/Assets.xcassets/AppIcon.appiconset/icon.png
+          rm Rozklad/Assets.xcassets/AppIcon.appiconset/icon.jpg
+
       - name: Generate Xcode project
         run: xcodegen generate
 
