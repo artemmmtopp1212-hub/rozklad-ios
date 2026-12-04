@@ -1,0 +1,5 @@
+build/
+Rozklad.xcodeproj/
+ipa*/
+*.ipa
+.DS_Store
