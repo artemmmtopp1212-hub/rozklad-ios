@@ -1,0 +1,28 @@
+name: Rozklad
+options:
+  bundleIdPrefix: com.rozklad
+  deploymentTarget:
+    iOS: "16.0"
+
+targets:
+  Rozklad:
+    type: application
+    platform: iOS
+    sources:
+      - Rozklad
+    resources:
+      - path: Rozklad/Inter.ttf
+      - path: Rozklad/Assets.xcassets
+    settings:
+      base:
+        PRODUCT_NAME: "rozklad and grafik"
+        PRODUCT_BUNDLE_IDENTIFIER: com.rozklad.grafik
+        MARKETING_VERSION: "2.4"
+        CURRENT_PROJECT_VERSION: "1"
+        INFOPLIST_VALUES:
+          CFBundleDisplayName: "rozklad and grafik"
+          UIAppFonts:
+            - Inter.ttf
+          UILaunchScreen: {}
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.9"
