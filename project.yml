@@ -15,12 +15,12 @@ targets:
       - path: Rozklad/Assets.xcassets
     settings:
       base:
-        PRODUCT_NAME: "rozklad and grafik"
+        PRODUCT_NAME: "Швидкий Доступ"
         PRODUCT_BUNDLE_IDENTIFIER: com.rozklad.grafik
-        MARKETING_VERSION: "2.4"
+        MARKETING_VERSION: "2.5"
         CURRENT_PROJECT_VERSION: "1"
         INFOPLIST_VALUES:
-          CFBundleDisplayName: "rozklad and grafik"
+          CFBundleDisplayName: "Швидкий Доступ"
           UIAppFonts:
             - Inter.ttf
           UILaunchScreen: {}

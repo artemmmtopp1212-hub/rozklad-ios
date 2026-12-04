@@ -35,11 +35,11 @@ jobs:
       - name: Package IPA
         run: |
           mkdir -p Payload
-          cp -r "build/Build/Products/Release-iphoneos/rozklad and grafik.app" Payload/
-          zip -r "rozklad-and-grafik.ipa" Payload
+          cp -r "build/Build/Products/Release-iphoneos/Швидкий Доступ.app" Payload/
+          zip -r "randg.ipa" Payload
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: rozklad-and-grafik-ipa
-          path: rozklad-and-grafik.ipa
+          name: randg-ipa
+          path: randg.ipa
