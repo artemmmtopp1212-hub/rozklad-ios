@@ -70,6 +70,8 @@ struct ContentView: View {
     @State private var showQueueSheet: Bool = false
     @State private var showCourseSheet: Bool = false
     @State private var selectedHw: HomeworkItem? = nil
+    @State private var updateVersion: String? = nil
+    @State private var updateUrl: URL? = nil
 
     private var theme: AppTheme { AppTheme(rawValue: themeId) ?? .black }
 
@@ -79,6 +81,38 @@ struct ContentView: View {
             if snowOn { SnowOverlay().ignoresSafeArea() }
 
             VStack(spacing: 0) {
+                if let ver = updateVersion, let url = updateUrl {
+                    HStack(spacing: 10) {
+                        Text("✦ Оновлення \(ver)")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(.white)
+                        Spacer()
+                        Button("Оновити") {
+                            UIApplication.shared.open(url)
+                        }
+                        .font(.system(size: 12, weight: .bold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(theme.accent)
+                        .foregroundColor(.white)
+                        .clipShape(Capsule())
+
+                        Button {
+                            updateVersion = nil
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundColor(Color(hex: "8E8E93"))
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(theme.card)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .padding(.horizontal, 14)
+                    .padding(.top, 6)
+                }
+
                 TabView(selection: $currentTab) {
                     scheduleTab.tag(0)
                     dtekTab.tag(1)
@@ -92,10 +126,36 @@ struct ContentView: View {
         .task {
             await dtek.refresh()
             await hw.refresh()
+            await checkForUpdate()
         }
         .sheet(isPresented: $showQueueSheet) { queuePickerSheet }
         .sheet(isPresented: $showCourseSheet) { courseFilterSheet }
         .sheet(item: $selectedHw) { item in homeworkDetailSheet(item) }
+    }
+
+    private func checkForUpdate() async {
+        guard let url = URL(string: "https://api.github.com/repos/artemmmtopp1212-hub/rozklad-ios/releases/latest") else { return }
+        var req = URLRequest(url: url)
+        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        guard let (data, _) = try? await URLSession.shared.data(for: req),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tag = json["tag_name"] as? String else { return }
+        let remoteVer = tag.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
+        let localVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0"
+        if remoteVer != localVer && remoteVer.compare(localVer, options: .numeric) == .orderedDescending {
+            var ipaUrlStr = json["html_url"] as? String ?? ""
+            if let assets = json["assets"] as? [[String: Any]],
+               let ipa = assets.first(where: { ($0["name"] as? String)?.hasSuffix(".ipa") == true }),
+               let dl = ipa["browser_download_url"] as? String {
+                ipaUrlStr = dl
+            }
+            if let targetUrl = URL(string: ipaUrlStr) {
+                await MainActor.run {
+                    self.updateVersion = tag
+                    self.updateUrl = targetUrl
+                }
+            }
+        }
     }
 
     private var scheduleTab: some View {
