@@ -82,8 +82,7 @@ struct ContentView: View {
                 TabView(selection: $currentTab) {
                     scheduleTab.tag(0)
                     dtekTab.tag(1)
-                    homeworkTab.tag(2)
-                    settingsTab.tag(3)
+                    settingsTab.tag(2)
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
 
@@ -477,8 +476,7 @@ struct ContentView: View {
         HStack(spacing: 4) {
             navBtn(0, "✦ Розклад")
             navBtn(1, "◆ Світло")
-            navBtn(2, "◈ ДЗ")
-            navBtn(3, "⚙ Меню")
+            navBtn(2, "⚙ Меню")
         }
         .padding(5)
         .background(theme.card)
