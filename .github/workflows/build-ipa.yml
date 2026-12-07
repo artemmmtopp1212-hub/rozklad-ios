@@ -40,7 +40,7 @@ jobs:
       - name: Package IPA
         run: |
           mkdir -p Payload
-          cp -r "build/Build/Products/Release-iphoneos/Швидкий Доступ.app" Payload/
+          cp -r "build/Build/Products/Release-iphoneos/Rozklad.app" Payload/
           zip -r "randg.ipa" Payload
 
       - name: Upload IPA artifact

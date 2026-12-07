@@ -15,7 +15,7 @@ targets:
       - path: Rozklad/Assets.xcassets
     settings:
       base:
-        PRODUCT_NAME: "Швидкий Доступ"
+        PRODUCT_NAME: "Rozklad"
         PRODUCT_BUNDLE_IDENTIFIER: com.rozklad.grafik
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "2"
