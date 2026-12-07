@@ -93,7 +93,7 @@ struct ContentView: View {
                         .font(.system(size: 12, weight: .bold))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
-                        .background(theme.accent)
+                        .background(Color(hex: "3A7BFF"))
                         .foregroundColor(.white)
                         .clipShape(Capsule())
 
